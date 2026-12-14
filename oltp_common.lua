@@ -68,6 +68,12 @@ sysbench.cmdline.options = {
       {"Create a secondary index in addition to the PRIMARY KEY", true},
    mysql_storage_engine =
       {"Storage engine, if MySQL is used", "innodb"},
+   rand_zipf_exp =
+      {"Zipfian row ids with this exponent in (0, 1), e.g. 0.8 or 0.99 (patched option; 0 = off, use --rand-type). " ..
+          "For sysbench 1.0.x, which has no zipfian distribution", 0},
+   rand_zipf_scramble =
+      {"With --rand-zipf-exp: hash the hot ids across the whole table (YCSB scrambled zipfian) instead of the " ..
+          "lowest ids", false},
    data_random_pct =
       {"Percent of the c and pad characters that are random digits (patched option, default 100 = stock sysbench). " ..
           "The other characters are fixed text, the same in every row, so lower values make pages more compressible",
@@ -432,7 +438,16 @@ local function get_table_num()
    return sysbench.rand.uniform(1, sysbench.opt.tables)
 end
 
+-- Patch (sysbench-compressible): optional zipfian ids (zipf.lua), one generator per thread, built on first use
+local zipf_gen
 local function get_id()
+   local e = tonumber(sysbench.opt.rand_zipf_exp) or 0
+   if e > 0 then
+      if not zipf_gen then
+         zipf_gen = require("zipf").new(sysbench.opt.table_size, e, sysbench.opt.rand_zipf_scramble)
+      end
+      return require("zipf").next(zipf_gen, sysbench.rand.uniform_double())
+   end
    return sysbench.rand.default(1, sysbench.opt.table_size)
 end
 
