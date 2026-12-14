@@ -51,6 +51,21 @@ sysbench ./oltp_read_write.lua --mysql-user=sbtest --mysql-password=sbtest --mys
 
 Use the same `--data-random-pct` for `prepare` and `run`.
 
+### Zipfian access on sysbench 1.0.x
+
+sysbench 1.0.x has no zipfian distribution (1.1 has one, but runs the same workload ~11% slower in our tests, so results
+from the two do not mix). `--rand-zipf-exp=E` (0 < E < 1) draws row ids from a Zipfian distribution (the generator from
+Gray et al., as in YCSB; `zipf.lua`): rank 1 is the hottest. `--rand-zipf-scramble=on` hashes the ranks across the
+whole id range (YCSB's scrambled zipfian), so hot rows are not all at the lowest ids and on a few pages.
+
+Measured with `zipf_test.lua` (11M ids, 2M samples): E = 0.8: the hottest 0.1% / 1% of ids get 23% / 41% of accesses;
+E = 0.99: 58% / 74%. Without scrambling 38% (0.8) or 71% (0.99) of accesses land on the lowest 1% of ids; scrambled,
+0.9% / 0.7%.
+
+```bash
+sysbench ./oltp_read_write.lua ... --data-random-pct=10 --rand-zipf-exp=0.99 --rand-zipf-scramble=on run
+```
+
 All `oltp_*.lua` scripts here are the stock sysbench 1.0.20 scripts; only `oltp_common.lua` is changed. For packagers,
 `oltp_common-data-random-pct.patch` is the same change as a patch against sysbench's `src/lua/oltp_common.lua`; it
 applies to 1.0.20 and to current master.
